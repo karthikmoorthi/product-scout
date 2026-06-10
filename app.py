@@ -236,6 +236,10 @@ _RUNNING_MSG = {
         "Entailment check per claim, one bounded repair round, then deterministic "
         "citation/coverage checks. Unsupported claims are stripped.",
     ),
+    Phase.REPORTING: (
+        "Rendering the HTML report…",
+        "Deterministic template assembly — no LLM involved.",
+    ),
 }
 
 
@@ -276,21 +280,16 @@ def render_results(session: SessionState) -> None:
             file_name=f"product-scout-{session.target.name.lower().replace(' ', '-')}.html",
             mime="text/html",
         )
-        components.html(session.report_html, height=1200, scrolling=True)
-        return
-
-    # REPORTING: brief is drafted and verified — preview it natively.
-    # The standalone HTML report is the remaining build step.
-    if session.phase == Phase.REPORTING and session.brief is not None:
-        render_eval_summary(session)
-        render_brief_preview(session)
-        with st.expander("🔎 Evidence audit"):
-            render_evidence_dashboard(session)
-        st.info(
-            "The styled standalone HTML report is the next build step — this "
-            "session resumes from here.",
-            icon="🚧",
+        tab_report, tab_brief, tab_evidence = st.tabs(
+            ["📄 Report", "📝 Brief preview", "🔎 Evidence audit"]
         )
+        with tab_report:
+            components.html(session.report_html, height=1400, scrolling=True)
+        with tab_brief:
+            render_eval_summary(session)
+            render_brief_preview(session)
+        with tab_evidence:
+            render_evidence_dashboard(session)
         return
 
     render_evidence_dashboard(session)
@@ -360,7 +359,9 @@ elif session.phase in (Phase.INPUT, Phase.PLANNING):
     st.rerun()
 elif session.phase == Phase.AWAITING_APPROVAL:
     render_plan_review(session)
-elif session.phase in (Phase.RESEARCHING, Phase.SYNTHESIZING, Phase.EVALUATING):
+elif session.phase in (
+    Phase.RESEARCHING, Phase.SYNTHESIZING, Phase.EVALUATING, Phase.REPORTING
+):
     render_pipeline_running(session)
 else:
     render_results(session)

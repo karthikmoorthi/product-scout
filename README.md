@@ -9,6 +9,10 @@ strategy.
 Built for two jobs: (1) prepping product strategy interviews, (2) seeding
 market research for loop-interview presentations.
 
+→ See [`docs/sample-report.html`](docs/sample-report.html) for what a finished
+brief looks like ([screenshot](docs/sample-report.png) — rendered from
+synthetic demo data, not a real research run).
+
 ## Architecture: a workflow on the outside, one agent on the inside
 
 ```
@@ -150,14 +154,17 @@ product-scout/
 │   ├── workflow.py         # outer deterministic workflow + human gate
 │   ├── agents/
 │   │   ├── planner.py      # target → 3–5 sub-question plan (1 LLM call)
-│   │   ├── researcher.py   # THE agent: bounded research loop   [step 3]
-│   │   ├── synthesizer.py  # evidence-only brief composition    [step 3/4]
-│   │   ├── evaluator.py    # claim verification + checks        [step 4]
-│   │   └── reporter.py     # standalone HTML report             [step 5]
+│   │   ├── researcher.py   # THE agent: bounded research loop
+│   │   ├── synthesizer.py  # evidence-only brief composition
+│   │   ├── evaluator.py    # claim verification + checks
+│   │   └── reporter.py     # standalone HTML report (no LLM)
 │   └── utils/
 │       ├── llm.py          # single budget-gated Gemini chokepoint
+│       ├── search.py       # budget-gated Tavily wrapper
+│       ├── fetch.py        # page reader (bs4; Tavily extract fallback)
 │       └── persistence.py  # one JSON per session in history/
-└── history/                # session files (gitignored)
+├── history/                # session files (gitignored)
+└── reports/                # exported standalone .html briefs (gitignored)
 ```
 
 ## Setup
@@ -182,12 +189,25 @@ gracefully, statuses resolve, evidence URLs can only come from search
 results, and the workflow still advances to synthesis when the budget
 trips mid-research.
 
+## The report
+
+The final node renders the verified brief into a standalone `.html` —
+**deterministic template assembly, zero LLM calls**: by the time a fact
+reaches the renderer it has been fetched, cited, and entailment-checked, so
+rendering can neither spend nor hallucinate. The document carries its own
+honesty markers: a "Partial — budget reached" banner when research was cut
+short, amber `unverified` tags on any claim the verifier couldn't rule on,
+freshness tags (recent / aging / stale / undated) on every source, a
+Method & Verification section showing the run's pipeline trace and
+deterministic check results, and superscript citations resolving to a
+numbered Sources table. It always closes with Open Strategic Questions —
+the brief maps the landscape; the strategy is the reader's.
+
 ## Status
 
-Build steps 1–4 complete: scaffold, schemas, workflow with the approval
-interrupt, planner, plan-review flow, the bounded research loop, the
-evidence-only synthesizer (with skeleton-brief degradation), and the eval
-layer (batched entailment verification, one bounded repair round,
-deterministic checks, strip-or-flag policy). The Streamlit app now runs
-end-to-end through verification and previews the verified brief with
-citations and eval metrics. Next: the standalone styled HTML report (5).
+v1 complete: the full pipeline runs end-to-end — plan → human approval →
+bounded research loop → evidence-only synthesis → entailment verification →
+styled standalone HTML report — with 26 mocked tests covering loop bounds,
+budget degradation, verification policy, and render fidelity/escaping.
+Possible v2: LangGraph refactor for checkpointing/threads, a headless-browser
+fetcher for JS-heavy pages, and configurable report templates.

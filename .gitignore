@@ -14,6 +14,7 @@ venv/
 
 # Session data — per-run research history is local, not portfolio content
 history/
+reports/
 
 # OS
 .DS_Store

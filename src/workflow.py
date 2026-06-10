@@ -22,7 +22,7 @@ This interrupt/resume pattern is what a LangGraph checkpointer would
 give us for free; plain Python keeps it legible for v1 (see README).
 """
 
-from src.agents import evaluator, planner, researcher, synthesizer
+from src.agents import evaluator, planner, reporter, researcher, synthesizer
 from src.schemas import Phase, SessionState
 from src.utils.persistence import save_session
 
@@ -98,9 +98,11 @@ def _evaluate(session: SessionState) -> SessionState:
 
 
 def _report(session: SessionState) -> SessionState:
-    # STUB — step 5: render Brief to the standalone HTML report using the
-    # llm-recsys-pov design language.
-    raise NotImplementedError("HTML report not built yet")
+    # Deterministic template assembly — no LLM, no spend, nothing new to
+    # hallucinate. Writes the standalone .html to reports/ as well.
+    session = reporter.render_report(session)
+    session.phase = Phase.DONE
+    return session
 
 
 # The workflow graph, stated as data: each phase maps to exactly one node,
