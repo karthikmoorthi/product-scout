@@ -26,6 +26,14 @@ MAX_LLM_CALLS = 25
 MAX_SEARCHES = 12
 MAX_LOOP_STEPS = 20
 
+# The research loop must leave headroom for synthesis + eval, otherwise
+# "stop researching and degrade gracefully" would be impossible — the
+# downstream nodes couldn't afford their calls. The loop-step gate stops
+# at (1 - reserve) of the $ cap and reserves a few LLM calls; the absolute
+# caps above still bound every individual call.
+SYNTHESIS_RESERVE_FRACTION = 0.25
+RESERVED_LLM_CALLS = 4  # ~1 synthesis + 1 verify + 2 for one repair round
+
 # ── Research loop ────────────────────────────────────────────────────────
 RESULTS_PER_SEARCH = 4       # Tavily results requested per query
 PAGES_PER_STEP = 2           # top results actually fetched & read per step

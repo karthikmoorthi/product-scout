@@ -22,7 +22,7 @@ This interrupt/resume pattern is what a LangGraph checkpointer would
 give us for free; plain Python keeps it legible for v1 (see README).
 """
 
-from src.agents import planner, researcher
+from src.agents import evaluator, planner, researcher, synthesizer
 from src.schemas import Phase, SessionState
 from src.utils.persistence import save_session
 
@@ -82,14 +82,19 @@ def _research(session: SessionState) -> SessionState:
 
 
 def _synthesize(session: SessionState) -> SessionState:
-    # STUB — step 3/4: compose Brief ONLY from session.evidence snippets.
-    raise NotImplementedError("Synthesizer not built yet")
+    # Brief composed ONLY from session.evidence; falls back to a no-LLM
+    # skeleton brief rather than failing if the budget is starved.
+    session = synthesizer.synthesize(session)
+    session.phase = Phase.EVALUATING
+    return session
 
 
 def _evaluate(session: SessionState) -> SessionState:
-    # STUB — step 4: claim decomposition + entailment verification +
-    # deterministic citation checks + bounded repair (≤1 round).
-    raise NotImplementedError("Eval layer not built yet")
+    # Batched entailment verification + ≤1 repair round + deterministic
+    # checks; unsupported claims are stripped before rendering.
+    session = evaluator.evaluate(session)
+    session.phase = Phase.REPORTING
+    return session
 
 
 def _report(session: SessionState) -> SessionState:

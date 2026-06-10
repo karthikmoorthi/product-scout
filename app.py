@@ -18,6 +18,7 @@ import streamlit.components.v1 as components
 
 from src import workflow
 from src.schemas import (
+    ClaimVerdict,
     Phase,
     ResearchTarget,
     SessionState,
@@ -219,15 +220,32 @@ def render_evidence_dashboard(session: SessionState) -> None:
                 st.caption(meta)
 
 
-def render_research_running(session: SessionState) -> None:
+_RUNNING_MSG = {
+    Phase.RESEARCHING: (
+        "Researching — bounded agent loop running…",
+        "Each step: pick a sub-question → search → fetch → extract evidence → "
+        "assess. Budget is checked before every action.",
+    ),
+    Phase.SYNTHESIZING: (
+        "Synthesizing brief from gathered evidence…",
+        "Composing claims exclusively from fetched snippets — every claim cites "
+        "its evidence.",
+    ),
+    Phase.EVALUATING: (
+        "Verifying claims against their sources…",
+        "Entailment check per claim, one bounded repair round, then deterministic "
+        "citation/coverage checks. Unsupported claims are stripped.",
+    ),
+}
+
+
+def render_pipeline_running(session: SessionState) -> None:
     st.header(f"{session.target.name}")
     st.caption(_PHASE_BADGE[session.phase])
-    with st.status("Researching — bounded agent loop running…", expanded=True):
-        st.write(
-            "Each step: pick a sub-question → search → fetch → extract evidence → "
-            "assess. Budget is checked before every action."
-        )
-        workflow.advance(session)  # runs the whole loop, persisting per step
+    title, detail = _RUNNING_MSG[session.phase]
+    with st.status(title, expanded=True):
+        st.write(detail)
+        workflow.advance(session)  # runs one node, persists
     st.rerun()
 
 
@@ -261,20 +279,70 @@ def render_results(session: SessionState) -> None:
         components.html(session.report_html, height=1200, scrolling=True)
         return
 
-    # SYNTHESIZING onward: research is done — show the evidence audit view.
-    # Synthesizer, eval, and report are the remaining build steps.
-    st.info(
-        "Research complete. Synthesizer → eval → HTML report are the next build "
-        "steps — this session resumes from here.",
-        icon="🚧",
-    )
-    if session.plan:
-        done = sum(
-            sq.status != SubQuestionStatus.PENDING for sq in session.plan.sub_questions
+    # REPORTING: brief is drafted and verified — preview it natively.
+    # The standalone HTML report is the remaining build step.
+    if session.phase == Phase.REPORTING and session.brief is not None:
+        render_eval_summary(session)
+        render_brief_preview(session)
+        with st.expander("🔎 Evidence audit"):
+            render_evidence_dashboard(session)
+        st.info(
+            "The styled standalone HTML report is the next build step — this "
+            "session resumes from here.",
+            icon="🚧",
         )
-        st.progress(done / len(session.plan.sub_questions))
-        st.caption(f"{done}/{len(session.plan.sub_questions)} sub-questions resolved")
+        return
+
     render_evidence_dashboard(session)
+
+
+def render_eval_summary(session: SessionState) -> None:
+    report = session.eval_report
+    if report is None:
+        return
+    st.subheader("Verification")
+    col1, col2, col3 = st.columns(3)
+    col1.metric(
+        "Citation precision",
+        "n/a" if report.citation_precision is None else f"{report.citation_precision:.0%}",
+    )
+    col2.metric("Claims supported", f"{report.claims_supported}/{report.claims_total}")
+    col3.metric("Repair rounds", report.repair_rounds_used)
+    for check in report.deterministic_checks:
+        icon = "✅" if check.passed else "⚠️"
+        st.caption(f"{icon} {check.name}" + (f" — {check.detail}" if check.detail else ""))
+
+
+def render_brief_preview(session: SessionState) -> None:
+    brief = session.brief
+    if brief is None:
+        return
+    ev_by_id = {e.id: e for e in session.evidence}
+
+    st.divider()
+    st.title(brief.title)
+    if brief.partial:
+        st.warning("Partial — budget reached before research completed.", icon="💸")
+    st.info(brief.summary, icon="🧭")
+
+    for sec in brief.sections:
+        st.subheader(sec.title)
+        if sec.narrative:
+            st.caption(sec.narrative)
+        for claim in sec.claims:
+            links = []
+            for eid in claim.evidence_ids:
+                ev = ev_by_id.get(eid)
+                if ev:
+                    label = ev.source_title or ev.source_url
+                    links.append(f"[{label}]({ev.source_url})")
+            flag = "" if claim.verdict == ClaimVerdict.SUPPORTED else " ⚠️ *unverified*"
+            st.markdown(f"- {claim.text}{flag}  \n  <sub>{' · '.join(links)}</sub>",
+                        unsafe_allow_html=True)
+
+    st.subheader("Open Strategic Questions")
+    for q in brief.open_questions:
+        st.markdown(f"- {q}")
 
 
 # ─── Router ─────────────────────────────────────────────────────────────
@@ -292,7 +360,7 @@ elif session.phase in (Phase.INPUT, Phase.PLANNING):
     st.rerun()
 elif session.phase == Phase.AWAITING_APPROVAL:
     render_plan_review(session)
-elif session.phase == Phase.RESEARCHING:
-    render_research_running(session)
+elif session.phase in (Phase.RESEARCHING, Phase.SYNTHESIZING, Phase.EVALUATING):
+    render_pipeline_running(session)
 else:
     render_results(session)

@@ -67,12 +67,26 @@ so it *can't* present its own memory as research:
 ## The eval layer (the differentiator)
 
 After drafting, the brief is decomposed into atomic claims and each one is
-verified as *entailed by the fetched text of its cited source* (a Gemini
-verifier call, counted against the budget). The report shows citation
-precision and unsupported-claim count; unsupported claims are stripped or
-flagged before rendering. Deterministic checks run alongside: every cited URL
-exists in gathered evidence and resolves; every plan sub-question is covered.
-Repair is bounded at one round, budget permitting.
+verified as *entailed by the fetched text of its cited source* — every number,
+date, and named entity must be present in or directly derivable from the
+snippets; partial support counts as unsupported. Verification is a Gemini call
+counted against the budget; claims are **batched into one call** (same
+per-claim verdicts, bounded cost) rather than one call per claim. If any claim
+fails, **one** repair round rewrites it to fit its evidence or drops it, and
+rewrites are re-verified. Claims still unsupported are stripped — an
+unverified fact is worse than a gap in an interview — and the EvalReport
+records citation precision over the *pre-strip* draft, so the metric is honest
+about how much the draft needed correcting.
+
+Two deliberate failure-mode policies: a claim the verifier fails to rule on is
+treated as unsupported (nothing unverified may pose as verified), but if the
+budget can't afford verification at all, nothing is stripped — claims stay
+flagged `unverified` and a failed "verification ran" check is recorded, so the
+report shows them visibly flagged rather than silently trusted.
+
+Deterministic checks run alongside, no LLM involved: every citation references
+gathered evidence, every cited URL still resolves (HTTP < 400), and every plan
+sub-question is covered by at least one claim.
 
 ## The cost cap (hard requirement)
 
@@ -95,6 +109,15 @@ and synthesis proceeds with the evidence gathered so far; the brief is labeled
 **"Partial — budget reached."** The cap is never exceeded; the run degrades
 gracefully instead. Live spend/remaining shows in the Streamlit sidebar and is
 stored in session history.
+
+One subtlety that makes graceful degradation actually work: the research
+loop's step gate is *stricter* than the raw caps — it stops at
+`(1 − SYNTHESIS_RESERVE_FRACTION)` of the $ cap and reserves
+`RESERVED_LLM_CALLS` calls, so a budget-tripped run still has headroom to
+synthesize and verify a partial brief. Without the reserve, "stop and
+synthesize what you have" would be a promise the system couldn't keep. And if
+synthesis is somehow still unaffordable, it degrades again rather than failing:
+a no-LLM skeleton brief carrying the plan's questions forward.
 
 ## Tech choices (and why)
 
@@ -161,8 +184,10 @@ trips mid-research.
 
 ## Status
 
-Build steps 1–3 complete: scaffold, schemas, workflow with the approval
-interrupt, planner, Streamlit plan-review flow, and the bounded research
-loop (decide → search → fetch → extract → assess, fully budget-fenced)
-with an evidence audit dashboard. Next: synthesizer + eval layer (4),
-HTML report in the established design language (5).
+Build steps 1–4 complete: scaffold, schemas, workflow with the approval
+interrupt, planner, plan-review flow, the bounded research loop, the
+evidence-only synthesizer (with skeleton-brief degradation), and the eval
+layer (batched entailment verification, one bounded repair round,
+deterministic checks, strip-or-flag policy). The Streamlit app now runs
+end-to-end through verification and previews the verified brief with
+citations and eval metrics. Next: the standalone styled HTML report (5).

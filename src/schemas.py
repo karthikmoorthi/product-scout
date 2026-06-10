@@ -241,7 +241,15 @@ class BudgetState(BaseModel):
         return self.searches < self.max_searches and self.spent_usd < self.max_usd
 
     def allows_loop_step(self) -> bool:
-        return self.loop_steps < self.max_loop_steps and self.spent_usd < self.max_usd
+        """Stricter than the other gates on purpose: the research loop
+        stops while there is still budget left for synthesis + eval
+        (config.SYNTHESIS_RESERVE_FRACTION / RESERVED_LLM_CALLS), so a
+        budget-tripped run can still produce a partial, verified brief."""
+        return (
+            self.loop_steps < self.max_loop_steps
+            and self.llm_calls < self.max_llm_calls - config.RESERVED_LLM_CALLS
+            and self.spent_usd < self.max_usd * (1 - config.SYNTHESIS_RESERVE_FRACTION)
+        )
 
     def record_llm_usage(self, input_tokens: int, output_tokens: int) -> None:
         self.llm_calls += 1
