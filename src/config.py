@@ -21,10 +21,10 @@ PRICE_PER_1M_OUTPUT = 2.50  # TODO: set to current Gemini Flash output price
 # mispriced constant or free-tier key can never let the loop run unbounded.
 # Exceeding ANY cap stops the research loop; synthesis proceeds with the
 # evidence gathered so far and the brief is labeled "Partial — budget reached."
-MAX_USD = 0.30
-MAX_LLM_CALLS = 25
-MAX_SEARCHES = 12
-MAX_LOOP_STEPS = 20
+MAX_USD = 1.00
+MAX_LLM_CALLS = 50
+MAX_SEARCHES = 24
+MAX_LOOP_STEPS = 24
 
 # The research loop must leave headroom for synthesis + eval, otherwise
 # "stop researching and degrade gracefully" would be impossible — the
@@ -40,7 +40,7 @@ PAGES_PER_STEP = 2           # top results actually fetched & read per step
 PAGE_CHAR_LIMIT = 6000       # max chars of fetched text shown to the extractor
 MIN_PAGE_CHARS = 400         # thinner than this = JS-heavy page → use fallback text
 FETCH_TIMEOUT_S = 10
-MAX_SEARCHES_PER_SUBQ = 3    # per-sub-question backstop: give up, don't spin
+MAX_SEARCHES_PER_SUBQ = 4    # per-sub-question backstop: give up, don't spin
 
 # ── Planner ──────────────────────────────────────────────────────────────
 MIN_SUB_QUESTIONS = 3

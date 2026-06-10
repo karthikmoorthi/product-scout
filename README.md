@@ -101,10 +101,10 @@ current Gemini Flash pricing). Caps, all configurable:
 
 | Cap | Default | Kind |
 |---|---|---|
-| `MAX_USD` | $0.30 | primary, estimated |
-| `MAX_LLM_CALLS` | 25 | deterministic backstop |
-| `MAX_SEARCHES` | 12 | deterministic backstop |
-| `MAX_LOOP_STEPS` | 20 | deterministic backstop |
+| `MAX_USD` | $1.00 | primary, estimated |
+| `MAX_LLM_CALLS` | 50 | deterministic backstop |
+| `MAX_SEARCHES` | 24 | deterministic backstop |
+| `MAX_LOOP_STEPS` | 24 | deterministic backstop |
 
 The budget is checked **before** every loop step, LLM call, and search — all
 Gemini traffic goes through one chokepoint (`src/utils/llm.py`) so no call
