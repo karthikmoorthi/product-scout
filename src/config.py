@@ -26,6 +26,14 @@ MAX_LLM_CALLS = 25
 MAX_SEARCHES = 12
 MAX_LOOP_STEPS = 20
 
+# ── Research loop ────────────────────────────────────────────────────────
+RESULTS_PER_SEARCH = 4       # Tavily results requested per query
+PAGES_PER_STEP = 2           # top results actually fetched & read per step
+PAGE_CHAR_LIMIT = 6000       # max chars of fetched text shown to the extractor
+MIN_PAGE_CHARS = 400         # thinner than this = JS-heavy page → use fallback text
+FETCH_TIMEOUT_S = 10
+MAX_SEARCHES_PER_SUBQ = 3    # per-sub-question backstop: give up, don't spin
+
 # ── Planner ──────────────────────────────────────────────────────────────
 MIN_SUB_QUESTIONS = 3
 MAX_SUB_QUESTIONS = 5

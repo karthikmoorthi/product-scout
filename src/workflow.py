@@ -22,7 +22,7 @@ This interrupt/resume pattern is what a LangGraph checkpointer would
 give us for free; plain Python keeps it legible for v1 (see README).
 """
 
-from src.agents import planner
+from src.agents import planner, researcher
 from src.schemas import Phase, SessionState
 from src.utils.persistence import save_session
 
@@ -73,10 +73,12 @@ def _plan(session: SessionState) -> SessionState:
 
 
 def _research(session: SessionState) -> SessionState:
-    # STUB — step 3: the bounded agent loop (src/agents/researcher.py).
-    # Will populate session.evidence and flip sub-question statuses,
-    # checking session.budget before every step/search/LLM call.
-    raise NotImplementedError("Research loop not built yet (build step 3)")
+    # The bounded agent loop. Never raises on budget exhaustion — it
+    # returns with whatever evidence exists, so the phase ALWAYS moves to
+    # synthesis (which renders a partial brief if research was cut short).
+    session = researcher.run_research(session)
+    session.phase = Phase.SYNTHESIZING
+    return session
 
 
 def _synthesize(session: SessionState) -> SessionState:

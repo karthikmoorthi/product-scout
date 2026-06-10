@@ -149,9 +149,20 @@ streamlit run app.py
 All keys come from the environment only; `.env`, `history/`, and `.claude/`
 are gitignored.
 
+## Testing
+
+`pip install -r requirements-dev.txt && pytest` — the loop-mechanics suite
+stubs the LLM, search, and fetch layers and proves the properties that
+matter without any API key or spend: the loop terminates, every cap
+(USD, LLM calls, searches, loop steps, per-question attempts) stops it
+gracefully, statuses resolve, evidence URLs can only come from search
+results, and the workflow still advances to synthesis when the budget
+trips mid-research.
+
 ## Status
 
-Build steps 1–2 complete: scaffold, schemas, workflow skeleton with the
-approval interrupt, planner node, and the Streamlit input → plan-review flow.
-Next: research loop + budget enforcement in the loop (3), synthesizer + eval
-(4), HTML report in the established design language (5).
+Build steps 1–3 complete: scaffold, schemas, workflow with the approval
+interrupt, planner, Streamlit plan-review flow, and the bounded research
+loop (decide → search → fetch → extract → assess, fully budget-fenced)
+with an evidence audit dashboard. Next: synthesizer + eval layer (4),
+HTML report in the established design language (5).

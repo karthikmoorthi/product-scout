@@ -185,18 +185,69 @@ def render_plan_review(session: SessionState) -> None:
             st.rerun()
 
 
+_STATUS_TAG = {
+    SubQuestionStatus.PENDING: "🟡 pending",
+    SubQuestionStatus.SUFFICIENT: "🟢 sufficient",
+    SubQuestionStatus.EXHAUSTED: "🔴 exhausted",
+}
+
+
+def render_evidence_dashboard(session: SessionState) -> None:
+    """Gathered evidence grouped by sub-question — the grounding audit view."""
+    if session.budget.exhausted_reason:
+        st.warning(
+            f"Research stopped early — budget reached ({session.budget.exhausted_reason}). "
+            "The brief will be labeled partial.",
+            icon="💸",
+        )
+
+    st.subheader(f"Evidence — {len(session.evidence)} snippets")
+    for sq in session.plan.sub_questions if session.plan else []:
+        items = session.evidence_for(sq.id)
+        with st.expander(
+            f"{_STATUS_TAG[sq.status]} · {sq.question} ({len(items)})",
+            expanded=False,
+        ):
+            if not items:
+                st.caption("No evidence gathered.")
+            for ev in items:
+                st.markdown(f"> {ev.snippet}")
+                meta = f"[{ev.source_title or ev.source_url}]({ev.source_url})"
+                if ev.published:
+                    meta += f" · published {ev.published}"
+                meta += f" · fetched {ev.fetched_at:%Y-%m-%d %H:%M}"
+                st.caption(meta)
+
+
+def render_research_running(session: SessionState) -> None:
+    st.header(f"{session.target.name}")
+    st.caption(_PHASE_BADGE[session.phase])
+    with st.status("Researching — bounded agent loop running…", expanded=True):
+        st.write(
+            "Each step: pick a sub-question → search → fetch → extract evidence → "
+            "assess. Budget is checked before every action."
+        )
+        workflow.advance(session)  # runs the whole loop, persisting per step
+    st.rerun()
+
+
 def render_results(session: SessionState) -> None:
     st.header(f"{session.target.name}")
     st.caption(_PHASE_BADGE[session.phase])
 
     if session.phase == Phase.FAILED:
         st.error(session.error or "Unknown failure")
-        if st.button("Retry from planning"):
-            session.phase = Phase.PLANNING
+        # Resume into research if a plan was already approved (evidence and
+        # spend persist); otherwise start over from planning.
+        resume_to = (
+            Phase.RESEARCHING
+            if session.plan is not None and session.plan.approved
+            else Phase.PLANNING
+        )
+        if st.button(f"Retry ({resume_to.value})"):
+            session.phase = resume_to
             session.error = None
             save_session(session)
-            with st.spinner("Planning research…"):
-                workflow.advance(session)
             st.rerun()
         return
 
@@ -210,10 +261,11 @@ def render_results(session: SessionState) -> None:
         components.html(session.report_html, height=1200, scrolling=True)
         return
 
-    # Phases beyond approval — research loop onward lands in build step 3.
+    # SYNTHESIZING onward: research is done — show the evidence audit view.
+    # Synthesizer, eval, and report are the remaining build steps.
     st.info(
-        "Plan approved. The research loop, synthesizer, eval layer, and HTML "
-        "report are the next build steps — this session will resume from here.",
+        "Research complete. Synthesizer → eval → HTML report are the next build "
+        "steps — this session resumes from here.",
         icon="🚧",
     )
     if session.plan:
@@ -222,6 +274,7 @@ def render_results(session: SessionState) -> None:
         )
         st.progress(done / len(session.plan.sub_questions))
         st.caption(f"{done}/{len(session.plan.sub_questions)} sub-questions resolved")
+    render_evidence_dashboard(session)
 
 
 # ─── Router ─────────────────────────────────────────────────────────────
@@ -239,5 +292,7 @@ elif session.phase in (Phase.INPUT, Phase.PLANNING):
     st.rerun()
 elif session.phase == Phase.AWAITING_APPROVAL:
     render_plan_review(session)
+elif session.phase == Phase.RESEARCHING:
+    render_research_running(session)
 else:
     render_results(session)
