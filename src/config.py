@@ -1,0 +1,39 @@
+"""Central configuration for Product Scout.
+
+Everything tunable lives here: model choice, pricing assumptions, and the
+hard budget caps that bound the research loop. No secrets — API keys are
+read from the environment at the point of use (src/utils/llm.py, search).
+"""
+
+# ── LLM ──────────────────────────────────────────────────────────────────
+GEMINI_MODEL = "gemini-3.5-flash"
+
+# ── Pricing (USD per 1M tokens) ──────────────────────────────────────────
+# PLACEHOLDERS — set these to current Gemini Flash pricing before relying
+# on the $ cap (https://ai.google.dev/pricing). Token counts come from each
+# call's usage_metadata, so accuracy of the $ estimate depends only on
+# these two constants. The deterministic caps below hold regardless.
+PRICE_PER_1M_INPUT = 0.30   # TODO: set to current Gemini Flash input price
+PRICE_PER_1M_OUTPUT = 2.50  # TODO: set to current Gemini Flash output price
+
+# ── Budget caps (per research run) ───────────────────────────────────────
+# MAX_USD is the primary cap; the rest are deterministic backstops so a
+# mispriced constant or free-tier key can never let the loop run unbounded.
+# Exceeding ANY cap stops the research loop; synthesis proceeds with the
+# evidence gathered so far and the brief is labeled "Partial — budget reached."
+MAX_USD = 0.30
+MAX_LLM_CALLS = 25
+MAX_SEARCHES = 12
+MAX_LOOP_STEPS = 20
+
+# ── Planner ──────────────────────────────────────────────────────────────
+MIN_SUB_QUESTIONS = 3
+MAX_SUB_QUESTIONS = 5
+
+# ── Persistence ──────────────────────────────────────────────────────────
+HISTORY_DIR = "history"
+
+# ── Grounding ────────────────────────────────────────────────────────────
+# Sources older than this (when a publish date is known) get flagged stale
+# in the brief. Recency is preferred at search time too.
+STALE_AFTER_DAYS = 540

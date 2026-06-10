@@ -1,0 +1,19 @@
+# Secrets — keys live in env / .env only, never in the repo
+.env
+.env.*
+!.env.example
+
+# Claude Code local config
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Session data — per-run research history is local, not portfolio content
+history/
+
+# OS
+.DS_Store

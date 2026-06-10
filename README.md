@@ -1,0 +1,157 @@
+# Product Scout 🔭
+
+A grounded market/product research agent that produces interview-ready HTML
+strategy briefs. Point it at a company, product, or domain; approve its research
+plan; get back a cited, evidence-only landscape brief that **ends with Open
+Strategic Questions** — the agent gathers and structures, the PM brings the
+strategy.
+
+Built for two jobs: (1) prepping product strategy interviews, (2) seeding
+market research for loop-interview presentations.
+
+## Architecture: a workflow on the outside, one agent on the inside
+
+```
+┌────────────────────── deterministic workflow ──────────────────────┐
+│                                                                    │
+│  Plan ──▶ [HUMAN APPROVES] ──▶ Research ──▶ Synthesize ──▶ Eval ──▶ HTML │
+│                ▲                   │                               │
+│           hard interrupt     ┌─────┴──────────────────────┐        │
+│         (Approve button)     │  the ONE agent: a bounded  │        │
+│                              │  iterative research loop   │        │
+│                              │                            │        │
+│                              │  pick sub-question         │        │
+│                              │   → form query             │        │
+│                              │   → search (Tavily)        │        │
+│                              │   → fetch & read page      │        │
+│                              │   → extract Evidence+source│        │
+│                              │   → assess sufficiency     │        │
+│                              │   → branch or stop         │        │
+│                              │  (budget-checked per step) │        │
+│                              └────────────────────────────┘        │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+**The boundary, precisely:** the outer pipeline is a *workflow* — the node
+sequence is fixed in code (`src/workflow.py`), and no model ever decides what
+happens next at that level. The inner research loop is the *one genuine agent*
+in the system: there, the model chooses its next action (which sub-question to
+pursue, what to search, whether evidence is sufficient or it should branch)
+based on what it has observed so far. That's the definitional line —
+**workflow = control flow written by us; agent = control flow chosen by the
+model** — and we keep the agentic surface as small as the problem allows,
+because determinism is what makes the human gate and the budget cap
+enforceable guarantees rather than suggestions.
+
+**The human gate is structural, not cosmetic.** `workflow.advance()` runs one
+node per call and simply has no handler for the `AWAITING_APPROVAL` phase —
+there is no code path from planning to research that doesn't pass through a
+human clicking Approve. Because every session persists to `history/*.json`
+after each phase, "pause indefinitely for a human" is free: the run parks on
+disk until approved, surviving app restarts.
+
+## Grounding (non-negotiable)
+
+A wrong fact repeated in an interview is catastrophic, so the system is built
+so it *can't* present its own memory as research:
+
+- Every `Evidence` = `{snippet, source_url, published, fetched_at}` — verbatim
+  fetched text tied to a real URL.
+- The synthesizer is only ever shown Evidence objects; it summarizes **fetched
+  text, never model memory**. A `Claim` cannot be constructed without at least
+  one `evidence_id` (enforced in the Pydantic schema).
+- Every claim in the HTML brief carries an inline citation; a Sources section
+  lists publish dates and flags stale data. Recent sources are preferred at
+  search time.
+
+## The eval layer (the differentiator)
+
+After drafting, the brief is decomposed into atomic claims and each one is
+verified as *entailed by the fetched text of its cited source* (a Gemini
+verifier call, counted against the budget). The report shows citation
+precision and unsupported-claim count; unsupported claims are stripped or
+flagged before rendering. Deterministic checks run alongside: every cited URL
+exists in gathered evidence and resolves; every plan sub-question is covered.
+Repair is bounded at one round, budget permitting.
+
+## The cost cap (hard requirement)
+
+A `BudgetState` rides along with every session. Gemini token usage is read
+from each call's `usage_metadata` and converted to estimated $ via
+`PRICE_PER_1M_INPUT` / `PRICE_PER_1M_OUTPUT` (`src/config.py` — set these to
+current Gemini Flash pricing). Caps, all configurable:
+
+| Cap | Default | Kind |
+|---|---|---|
+| `MAX_USD` | $0.30 | primary, estimated |
+| `MAX_LLM_CALLS` | 25 | deterministic backstop |
+| `MAX_SEARCHES` | 12 | deterministic backstop |
+| `MAX_LOOP_STEPS` | 20 | deterministic backstop |
+
+The budget is checked **before** every loop step, LLM call, and search — all
+Gemini traffic goes through one chokepoint (`src/utils/llm.py`) so no call
+escapes accounting. If the next action would exceed *any* cap, the loop stops
+and synthesis proceeds with the evidence gathered so far; the brief is labeled
+**"Partial — budget reached."** The cap is never exceeded; the run degrades
+gracefully instead. Live spend/remaining shows in the Streamlit sidebar and is
+stored in session history.
+
+## Tech choices (and why)
+
+- **Plain-Python orchestration, no LangGraph (v1).** The whole point of v1 is
+  owning the loop — interrupt, resume, budget gates — in ~100 readable lines
+  rather than behind a framework. A LangGraph refactor is a sensible v2 once
+  checkpointing/threads are worth their abstraction cost; the phase-per-node
+  design maps 1:1 onto a LangGraph graph with a checkpointer, so the migration
+  path is clean.
+- **Pydantic everywhere.** All state (`ResearchPlan`, `SubQuestion`,
+  `Evidence`, `Claim`, `Brief`, `BudgetState`, `SessionState`) is typed; no
+  raw dicts cross node boundaries. One `SessionState` serializes to one JSON
+  file — that's the persistence layer.
+- **Gemini** (`google-genai`, `GOOGLE_API_KEY` from env) — model in
+  `src/config.py` (`gemini-3.5-flash`).
+- **Tavily** for search (`TAVILY_API_KEY` from env). A scraper fallback for
+  JS-heavy pages is optional, never required.
+- **Streamlit** UI: sidebar lists past sessions from `history/*.json`; main
+  view moves Input form → Plan review (Approve) → Results dashboard; reports
+  also export as standalone `.html`.
+
+## Project structure
+
+```
+product-scout/
+├── app.py                  # Streamlit UI (input → approval gate → results)
+├── src/
+│   ├── config.py           # model, pricing, budget caps — all tunables
+│   ├── schemas.py          # ALL state as Pydantic models
+│   ├── workflow.py         # outer deterministic workflow + human gate
+│   ├── agents/
+│   │   ├── planner.py      # target → 3–5 sub-question plan (1 LLM call)
+│   │   ├── researcher.py   # THE agent: bounded research loop   [step 3]
+│   │   ├── synthesizer.py  # evidence-only brief composition    [step 3/4]
+│   │   ├── evaluator.py    # claim verification + checks        [step 4]
+│   │   └── reporter.py     # standalone HTML report             [step 5]
+│   └── utils/
+│       ├── llm.py          # single budget-gated Gemini chokepoint
+│       └── persistence.py  # one JSON per session in history/
+└── history/                # session files (gitignored)
+```
+
+## Setup
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # add GOOGLE_API_KEY, TAVILY_API_KEY
+streamlit run app.py
+```
+
+All keys come from the environment only; `.env`, `history/`, and `.claude/`
+are gitignored.
+
+## Status
+
+Build steps 1–2 complete: scaffold, schemas, workflow skeleton with the
+approval interrupt, planner node, and the Streamlit input → plan-review flow.
+Next: research loop + budget enforcement in the loop (3), synthesizer + eval
+(4), HTML report in the established design language (5).
