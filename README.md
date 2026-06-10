@@ -141,7 +141,10 @@ a no-LLM skeleton brief carrying the plan's questions forward.
   JS-heavy pages is optional, never required.
 - **Streamlit** UI: sidebar lists past sessions from `history/*.json`; main
   view moves Input form → Plan review (Approve) → Results dashboard; reports
-  also export as standalone `.html`.
+  also export as standalone `.html`. Themed after granola.ai's design system
+  (warm off-whites, green accents; Hanken Grotesk + Instrument Serif as
+  OFL-licensed stand-ins for its commercial fonts) via
+  `.streamlit/config.toml` — no CSS hacks.
 
 ## Project structure
 

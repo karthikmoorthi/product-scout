@@ -1,0 +1,56 @@
+# Product Scout theme — palette and type taken from granola.ai's design
+# system ("oats" tokens): warm off-whites, deep green accents, chartreuse
+# highlights, ink-black text. Granola's own fonts (KMR Melange Grotesk,
+# Quadrant Notepad) are commercial; Hanken Grotesk and Instrument Serif
+# are their closest OFL-licensed stand-ins, bundled in static/fonts/.
+
+[server]
+enableStaticServing = true
+
+[theme]
+base = "light"
+primaryColor = "#5b6f00"             # oats-green-500 — buttons, focus, accents
+backgroundColor = "#fcfcf8"          # oats-neutral-50 — warm off-white canvas
+secondaryBackgroundColor = "#f2f2ec" # oats-neutral-150 — inputs, expanders
+textColor = "#292929"                # oats-neutral-800 — ink
+borderColor = "#eaebe5"              # oats-neutral-200
+linkColor = "#0d7916"                # granola accent-text green
+baseRadius = "0.75rem"               # soft, rounded — granola's card feel
+buttonRadius = "full"                # pill buttons, granola CTA style
+codeBackgroundColor = "#f2f6e1"      # oats-green-50 wash for code/budget text
+font = "Hanken Grotesk, sans-serif"
+headingFont = "Instrument Serif, serif"
+greenBackgroundColor = "#e5eacd"     # oats-green-100 — success/info tints
+greenTextColor = "#5b6f00"
+yellowBackgroundColor = "#ffeaa6"    # oats-yellow-100 — warnings
+yellowTextColor = "#8b4e23"
+
+[theme.sidebar]
+backgroundColor = "#f2f6e1"          # oats-green-50 — the green-on-white combo
+secondaryBackgroundColor = "#e5eacd" # oats-green-100
+borderColor = "#d1e043"              # oats-green-200 chartreuse edge
+primaryColor = "#5b6f00"
+
+[[theme.fontFaces]]
+family = "Hanken Grotesk"
+url = "app/static/fonts/HankenGrotesk.woff2"
+weight = "300 800"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Hanken Grotesk"
+url = "app/static/fonts/HankenGrotesk-Italic.woff2"
+weight = "300 800"
+style = "italic"
+
+[[theme.fontFaces]]
+family = "Instrument Serif"
+url = "app/static/fonts/InstrumentSerif.woff2"
+weight = "400"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Instrument Serif"
+url = "app/static/fonts/InstrumentSerif-Italic.woff2"
+weight = "400"
+style = "italic"
